@@ -1,8 +1,11 @@
 import random
 
-from gacha_file_reader import read_file_with_weight
+from gacha_file_reader import ReadResult, read_file_with_weight
 
-TIERS = [
+Number = str | float
+RegexFilter = tuple[str, bool]
+GachaResult = tuple[str, float, str, float, str, str, str]
+TIERS: list[tuple[float, str, str]] = [
     (1.0, "Trash", "#a39589"),
     (2.0, "Common", "#9c7e5a"),
     (3.0, "Uncommon", "#aed1d1"),
@@ -16,29 +19,37 @@ TIERS = [
 ]
 
 
-def choose_category(active_modes):
+def choose_category(active_modes: set[str]) -> str:
     return random.choice(tuple(active_modes))
 
 
-def randomize_rarity(minimum, maximum, average, exponent=4):
+def randomize_rarity(minimum: Number, maximum: Number, average: Number, exponent: float = 4) -> float:
     minimum, maximum, average = float(minimum), float(maximum), float(average)
     values, weights = [], []
     value = minimum
     while value < maximum:
         values.append(value)
-        weights.append(1 / pow(float(exponent), abs(average - value)))
+        weights.append(1 / pow(exponent, abs(average - value)))
         value += 0.1
     return float(random.choices(values, weights)[0] + 0.1)
 
 
-def get_tier(rarity):
+def get_tier(rarity: float) -> tuple[str, str]:
     return next((name, color) for upper, name, color in TIERS if rarity < upper)
 
 
-def run_gacha(active_modes, minimum, average, maximum, filters):
-    category = choose_category(active_modes)
-    elements, weights, rarities, descriptions, weight_sum, chosen_type = read_file_with_weight(category, average, minimum, maximum, filters)
+def run_gacha(active_modes: set[str], minimum: Number, average: Number, maximum: Number, filters: dict[str, bool], global_filter: str = "", global_whitelist: bool = True, category_filters: dict[str, RegexFilter] | None = None) -> GachaResult:
+    category_filters = category_filters or {}
+    available: list[ReadResult] = []
+    for category in active_modes:
+        category_filter, category_whitelist = category_filters.get(category, ("", True))
+        data = read_file_with_weight(category, average, minimum, maximum, filters, global_filter, global_whitelist, category_filter, category_whitelist)
+        if data[4] > 0:
+            available.append(data)
+    if not available:
+        raise ValueError("No entries match the active categories, rarity range, and regex filters.")
 
+    elements, weights, rarities, descriptions, weight_sum, chosen_type = random.choice(available)
     while True:
         rarity_pull = randomize_rarity(minimum, maximum, average)
         choices = [(element, weight, rarity, description) for element, weight, rarity, description in zip(elements, weights, rarities, descriptions) if abs(rarity - rarity_pull) <= 0.2]
