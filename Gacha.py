@@ -23,15 +23,13 @@ def read_file_with_weight(filename,avg,min,max): # Creates a list of the availab
     pgtext = "(Nsfw)"
     familiartext = "(Character)"
     scifitext = "(Tech)"
-    if filename == 'random':
-        filename = ['ability','item','familiar','trait', 'skill']
-        filename = random.choice(filename)
     chosentype = filename.capitalize()
     filename += '.txt'
     filename = os.path.join("gachafiles", filename)
     with open(filename, 'r') as file:
         for line in file:
-            match = re.match(r'^(\d+)\.(\S*)\s*(.*)', line) # Checks if the line starts with a number heading such as "23." or "167. "
+            #match = re.match(r'^(\d+)\.(\S*)\s*(.*)', line) # Checks if the line starts with a number heading such as "23." or "167. "
+            match = re.match(r'^\d+\.\s', line) # Checks if the line starts with a number heading such as "23." or "167. "
             if match:
                 parts = line.strip().split(',')
                 element, rarity = parts[0], parts[1]
@@ -154,39 +152,24 @@ def run_gacha(type,min,avg,max,pullcount): # type - gacha mode, min-avg-max - ra
 #    print("Average rarity: " + str(averagepull) + ' ' + str(raritypull))
 
 def prepare_gacha():
-    global activemode
-    mode = activemode
+    global activemodes
+    mode = random.choice(tuple(activemodes))
     minvalue = float(min.get())
     maxvalue = float(max.get())
     avgvalue = float(w.get())
     run_gacha(mode,minvalue,avgvalue,maxvalue,1)
 
-def select_mode(mode):
-    global activemode
-    abilityButton.configure(fg='#fff')
-    itemButton.configure(fg='#fff')
-    traitButton.configure(fg='#fff')
-    skillButton.configure(fg='#fff')
-    familiarButton.configure(fg='#fff')
-    randomButton.configure(fg='#fff')
-    if mode == "ability":
-        abilityButton.configure(fg="#11d939")
-        activemode = "ability"
-    if mode == "item":
-        itemButton.configure(fg="#11d939")
-        activemode = "item"
-    if mode == "trait":
-        traitButton.configure(fg="#11d939")
-        activemode = "trait"
-    if mode == "skill":
-        skillButton.configure(fg="#11d939")
-        activemode = "skill"
-    if mode == "familiar":
-        familiarButton.configure(fg="#11d939")
-        activemode = "familiar"
-    if mode == "random":
-        randomButton.configure(fg="#11d939")
-        activemode = "random"
+def select_mode(mode: str): #Note that this specifically toggles wether a mode is active or not, it does not select a single mode. The prior random mode is equivalent to selecting all modes. By default, all are active.
+    global activemodes
+    if mode in activemodes:
+        activemodes.remove(mode)
+    else:
+        activemodes.add(mode)
+    for str, button in [("ability", abilityButton), ("item", itemButton), ("trait", traitButton), ("skill", skillButton), ("familiar", familiarButton)]:
+        if str in activemodes:
+            button.configure(fg="#11d939")
+        else:
+            button.configure(fg="#fff")
 
 def select_preset(preset):
     w.configure(state='normal')
@@ -329,7 +312,6 @@ def update_font(*args):
     traitButton.config(font=(font_selection.get(), 12))
     skillButton.config(font=(font_selection.get(), 12))
     familiarButton.config(font=(font_selection.get(), 12))
-    randomButton.config(font=(font_selection.get(), 12))
     bronzeButton.config(font=(font_selection.get(), 12))
     silverButton.config(font=(font_selection.get(), 12))
     goldButton.config(font=(font_selection.get(), 12))
@@ -341,13 +323,14 @@ def update_font(*args):
     return
 
 def open_text():
-    global activemode
-    filename = activemode
-    if filename == 'random':
-        filename = ['ability.txt','item.txt','familiar.txt','trait.txt', 'skill.txt']
-        filename = random.choice(filename)
-    else:
-        filename += '.txt'
+    global activemodes
+    #filename = activemodes
+    #if filename == 'random':
+    #    filename = ['ability.txt','item.txt','familiar.txt','trait.txt', 'skill.txt']
+    #    filename = random.choice(filename)
+    #else:
+    #    filename += '.txt'
+    filename = random.choice(tuple(activemodes)) + '.txt'
     filename = os.path.join("gachafiles", filename)
     os.startfile(filename)
 
@@ -421,9 +404,6 @@ skillButton.place(x=23,y=520,in_=root)
 familiarButton = Button(root, image=buttonimage, text='Familiars', compound="center", command=lambda:select_mode("familiar"), background='#111', fg='#FFF', font=selectedfont, borderwidth=0)
 familiarButton.place(x=23,y=560,in_=root)
 
-randomButton = Button(root, image=buttonimage, text='Random', compound="center", command=lambda:select_mode("random"), background='#111', fg='#FFF', font=selectedfont, borderwidth=0)
-randomButton.place(x=23,y=600,in_=root)
-
 presets = ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Legendary", "Mythical", "Divine"]
 presetmin = [0.1, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5]
 presetavg = [1.3, 2.3, 3.3, 4.3, 5.3, 6.3, 7.3, 8.3]
@@ -496,7 +476,10 @@ min.delete(0,"end")
 min.insert(0,0.0)
 max.delete(0,"end")
 max.insert(0,4.3)
-select_mode("ability")
+activemodes: set[str] = set(["ability", "item", "trait", "skill", "familiar"])
+for x in [abilityButton, itemButton, traitButton, skillButton, familiarButton]:
+    x.configure(fg="#11d939")
+        
 select_preset(0)
 logs_enabled = False
 settings_window = False
